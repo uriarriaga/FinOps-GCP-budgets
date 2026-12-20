@@ -1,17 +1,17 @@
 # FinOps-GCP-budgets
 
-Repositorio para la gestión, automatización y monitoreo de presupuestos (Budgets) y costos en Google Cloud Platform (GCP) bajo prácticas de FinOps.
+Repository for managing, automating, and monitoring Google Cloud Platform (GCP) budgets and costs following FinOps best practices.
 
-## Estructura del proyecto
+## Project Structure
 
-> En construcción. Agrega aquí los directorios y módulos conforme avance el proyecto (por ejemplo, infraestructura como código, scripts, políticas o alertas).
+> Work in progress. Add directories and modules here as the project grows (e.g., infrastructure as code, scripts, policies, or alerts).
 
-## Primeros pasos
+## Getting Started
 
-1. Clona este repositorio.
-2. Configura tus credenciales locales de GCP sin subirlas al control de versiones (ver `.gitignore`).
-3. Documenta aquí los requisitos y comandos de ejecución.
+1. Clone this repository.
+2. Configure your local GCP credentials without committing them to version control (see `.gitignore`).
+3. Document requirements and run commands here.
 
-## Seguridad
+## Security
 
-No subas claves de cuentas de servicio (`*.json`), archivos `.env`, archivos de estado de Terraform (`*.tfstate*`) ni credenciales al repositorio.
+Do not commit service account keys (`*.json`), `.env` files, Terraform state files (`*.tfstate*`), or any other credentials to this repository.
