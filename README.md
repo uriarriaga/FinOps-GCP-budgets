@@ -1,17 +1,129 @@
 # FinOps-GCP-budgets
 
-Repository for managing, automating, and monitoring Google Cloud Platform (GCP) budgets and costs following FinOps best practices.
+Generate trackable **Terraform (`.tf`)** monthly billing budgets for every project under a GCP Billing Account—whether created via Terraform or the GCP Console—using the last **90 days** of usage from your **detailed BigQuery Cloud Billing Export** (`gcp_billing_export_resource_v1_*`).
+
+The repository provides **both a Python CLI and a Go CLI** with identical behavior, flags, and generated HCL output, so you can choose whichever runtime fits your environment best.
+
+## FinOps Framework Alignment
+
+In the official [FinOps Foundation Framework](https://www.finops.org/framework/), **`Inform`, `Optimize`, and `Operate`** are **Phases** of the FinOps lifecycle (iterative stages rather than standalone pillars). This project maps to:
+
+- **Phases:**
+  - **Operate** *(primary execution & governance)* — Automates repeatable budget creation as version-controlled Terraform IaC and sets ongoing thresholds to continuously track spend against targets (actual and forecasted).
+  - **Inform** *(baseline visibility)* — Queries the last 90 days of net spend from the detailed BigQuery billing export to understand historical project usage before setting budgets.
+- **Domain:** **Quantify Business Value**
+- **Capability:** [**Budgeting**](https://www.finops.org/framework/capabilities/) — Specifically *Set Budgets* (creating project-level spending boundaries) and *Track and Manage Budgets* (defining budget-to-actual and budget-to-forecast variance thresholds).
+
+## Budget Rules (v1)
+
+Each generated `google_billing_budget` resource uses `projects/<project_number>` (from BigQuery, so it works for both Console- and Terraform-managed projects) with `calendar_period = "MONTH"`. Notifications (`all_updates_rule`) are intentionally omitted in v1.
+
+- **Active projects (`90_day_total > 0`):**
+  - Budget amount = `max(ceil(90_day_total / 3), min_budget)` currency units.
+  - **4 thresholds:** `50%` actual (`CURRENT_SPEND`), `90%` actual (`CURRENT_SPEND`), `100%` actual (`CURRENT_SPEND`), and `100%` forecast (`FORECASTED_SPEND`).
+- **Zero-spend projects (`90_day_total <= 0`):**
+  - Budget amount = `min_budget` (default **`1`** currency unit).
+  - **1 threshold only:** `100%` actual (`CURRENT_SPEND`, alerting when spend reaches 1 currency unit).
+
+> Future improvements to the budget calculation methodology are tracked in [Issue #1](https://github.com/uriarriaga/FinOps-GCP-budgets/issues/1).
 
 ## Project Structure
 
-> Work in progress. Add directories and modules here as the project grows (e.g., infrastructure as code, scripts, policies, or alerts).
+```text
+FinOps-GCP-budgets/
+├── queries/
+│   └── last_90d_spend.sql          # Shared BigQuery SQL query (detailed export)
+├── python/
+│   ├── requirements.txt
+│   ├── generate_budgets.py         # Python CLI
+│   └── test_generate_budgets.py    # Unit tests (no live GCP required)
+├── go/
+│   ├── go.mod
+│   ├── main.go                     # Go CLI
+│   └── main_test.go                # Unit tests (no live GCP required)
+├── terraform/
+│   ├── versions.tf
+│   ├── variables.tf
+│   └── terraform.tfvars.example
+└── examples/
+    └── sample_billing_export.json  # Offline fixture for testing
+```
 
-## Getting Started
+## Prerequisites & IAM Permissions
 
-1. Clone this repository.
-2. Configure your local GCP credentials without committing them to version control (see `.gitignore`).
-3. Document requirements and run commands here.
+- **Authentication:** Run `gcloud auth application-default login` (or configure `GOOGLE_APPLICATION_CREDENTIALS`).
+- **To run the generator (Python or Go):**
+  - `roles/bigquery.jobUser` on the project running the query.
+  - `roles/bigquery.dataViewer` on the billing export dataset.
+- **To apply Terraform:**
+  - `roles/billing.costsManager` or `roles/billing.admin` on the Billing Account.
+
+## Usage
+
+### Option 1: Python CLI
+
+```bash
+pip install -r python/requirements.txt
+
+# Generate from BigQuery (detailed billing export)
+python python/generate_budgets.py \
+  --table my-billing-project.billing_export.gcp_billing_export_resource_v1_012345_6789AB_CDEF01
+
+# Offline dry run with sample fixture
+python python/generate_budgets.py \
+  --input-json examples/sample_billing_export.json \
+  --dry-run
+
+# Run unit tests
+python -m unittest discover -s python -p "test_*.py"
+```
+
+### Option 2: Go CLI
+
+```bash
+cd go
+go mod tidy
+
+# Generate from BigQuery (detailed billing export)
+go run . \
+  --table my-billing-project.billing_export.gcp_billing_export_resource_v1_012345_6789AB_CDEF01
+
+# Offline dry run with sample fixture
+go run . \
+  --input-json ../examples/sample_billing_export.json \
+  --dry-run
+
+# Run unit tests
+go test -v ./...
+
+# Build a standalone binary
+go build -o finops-gcp-budgets .
+```
+
+### Common Flags
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--table` | *(mutually exclusive)* | Full BigQuery detailed billing export table ID (`project.dataset.gcp_billing_export_resource_v1_*`). |
+| `--input-json` | *(mutually exclusive)* | Path to a JSON array of project spend records (offline mode). |
+| `--query-file` | `queries/last_90d_spend.sql` | Path to the SQL template file. |
+| `--billing-project` | ADC default | GCP project ID used to execute the BigQuery query job. |
+| `--min-budget` | `1` | Minimum budget floor in integer currency units (also used for zero-spend projects). |
+| `--output` | `terraform/budgets.tf` | Output Terraform file path. |
+| `--dry-run` | `false` | Print summary table without writing `budgets.tf`. |
+
+## Apply the Generated Terraform
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your billing_account_id
+
+terraform init
+terraform plan
+terraform apply
+```
 
 ## Security
 
-Do not commit service account keys (`*.json`), `.env` files, Terraform state files (`*.tfstate*`), or any other credentials to this repository.
+Do not commit service account keys (`*.json`), `.env` files, `terraform.tfvars`, Terraform state files (`*.tfstate*`), or any credentials to this repository.

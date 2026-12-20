@@ -1,0 +1,30 @@
+[
+  {
+    "project_id": "prod-payments-core",
+    "project_number": "123456789012",
+    "project_name": "Prod Payments Core",
+    "currency": "USD",
+    "total_net_cost": 4500.50
+  },
+  {
+    "project_id": "analytics-data-lake",
+    "project_number": "234567890123",
+    "project_name": "Analytics Data Lake",
+    "currency": "USD",
+    "total_net_cost": 2999.10
+  },
+  {
+    "project_id": "dev-sandbox.test",
+    "project_number": "345678901234",
+    "project_name": "Dev Sandbox",
+    "currency": "USD",
+    "total_net_cost": 120.00
+  },
+  {
+    "project_id": "idle-free-tier",
+    "project_number": "456789012345",
+    "project_name": "Idle Free Tier",
+    "currency": "USD",
+    "total_net_cost": 0.00
+  }
+]
