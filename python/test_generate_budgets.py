@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 import generate_budgets as gb
-
 
 FIXTURE_PATH = Path(__file__).resolve().parent.parent / "examples" / "sample_billing_export.json"
 
@@ -89,7 +88,7 @@ class TestGenerateBudgets(unittest.TestCase):
 
             obj_json = Path(tmp) / "obj.json"
             obj_json.write_text('{"project_id": "a"}', encoding="utf-8")
-            with self.assertRaises(ValueError):
+            with self.assertRaises(TypeError):
                 gb.load_from_json(obj_json)
 
     def test_load_from_json_skips_missing_project_identifiers(self) -> None:
