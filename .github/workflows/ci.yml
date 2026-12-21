@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  python:
+    name: Python tests & dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lint Python with ruff
+        run: |
+          pip install ruff
+          ruff check python
+
+      - name: Run Python unit tests
+        run: python -m unittest discover -s python -p "test_*.py" -v
+
+      - name: Generate sample budgets.tf
+        run: |
+          python python/generate_budgets.py \
+            --input-json examples/sample_billing_export.json \
+            --output /tmp/budgets-python.tf
+
+  go:
+    name: Go tests & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Resolve Go modules
+        run: go mod tidy
+
+      - name: Static analysis with go vet
+        run: go vet ./...
+
+      - name: Run Go unit tests
+        run: go test -v ./...
+
+      - name: Build Go binary
+        run: go build -o /tmp/finops-gcp-budgets .
+
+      - name: Generate sample budgets.tf
+        run: |
+          /tmp/finops-gcp-budgets \
+            --input-json ../examples/sample_billing_export.json \
+            --output /tmp/budgets-go.tf
+
+  parity-and-terraform:
+    name: HCL parity & Terraform validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.x"
+          terraform_wrapper: false
+
+      - name: Generate budgets.tf with Python and Go
+        run: |
+          python python/generate_budgets.py \
+            --input-json examples/sample_billing_export.json \
+            --output /tmp/budgets-python.tf
+          cd go
+          go mod tidy
+          go run . \
+            --input-json ../examples/sample_billing_export.json \
+            --output /tmp/budgets-go.tf
+
+      - name: Verify Python and Go HCL outputs match
+        run: |
+          diff -u \
+            <(sed '1s/Python CLI/CLI/; 2s/^# Source: .*/# Source:/' /tmp/budgets-python.tf) \
+            <(sed '1s/Go CLI/CLI/; 2s/^# Source: .*/# Source:/' /tmp/budgets-go.tf)
+
+      - name: Copy generated budgets.tf into terraform/ and validate
+        run: |
+          cp /tmp/budgets-python.tf terraform/budgets.tf
+          cd terraform
+          terraform fmt -check -diff
+          terraform init -backend=false
+          terraform validate
