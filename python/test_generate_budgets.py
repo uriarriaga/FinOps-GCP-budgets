@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 import generate_budgets as gb
@@ -77,6 +79,57 @@ class TestGenerateBudgets(unittest.TestCase):
         ]
         budgets = gb.build_budgets(records, min_budget=1)
         self.assertEqual([b.resource_name for b in budgets], ["app_one", "app_one_222"])
+
+    def test_load_from_json_malformed_and_non_array(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_json = Path(tmp) / "bad.json"
+            bad_json.write_text("{not valid json", encoding="utf-8")
+            with self.assertRaises(json.JSONDecodeError):
+                gb.load_from_json(bad_json)
+
+            obj_json = Path(tmp) / "obj.json"
+            obj_json.write_text('{"project_id": "a"}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                gb.load_from_json(obj_json)
+
+    def test_load_from_json_skips_missing_project_identifiers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "partial.json"
+            path.write_text(
+                json.dumps(
+                    [
+                        {"project_id": "no-number", "total_net_cost": 50},
+                        {"project_number": "999", "total_net_cost": 50},
+                        {"project_id": "valid-proj", "project_number": "123", "currency": "eur", "total_net_cost": 90},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            records = gb.load_from_json(path)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0].project_id, "valid-proj")
+
+            budgets = gb.build_budgets(records, min_budget=1)
+            hcl = gb.render_terraform(budgets, source_label="partial.json")
+            self.assertIn('currency_code = "EUR"', hcl)
+
+    def test_build_budgets_rejects_invalid_min_budget(self) -> None:
+        with self.assertRaises(ValueError):
+            gb.build_budgets([], min_budget=0)
+        with self.assertRaises(ValueError):
+            gb.build_budgets([], min_budget=-5)
+
+    def test_render_terraform_empty_list(self) -> None:
+        hcl = gb.render_terraform([], source_label="empty.json")
+        self.assertIn("# No projects found.", hcl)
+        self.assertNotIn("resource ", hcl)
+
+    def test_load_query_missing_placeholder_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sql_file = Path(tmp) / "bad.sql"
+            sql_file.write_text("SELECT 1 FROM some_table;", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                gb.load_query(sql_file, "proj.ds.tbl")
 
 
 if __name__ == "__main__":

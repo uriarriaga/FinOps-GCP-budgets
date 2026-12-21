@@ -17,6 +17,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Lint Python with ruff
+        run: |
+          pip install ruff
+          ruff check python
+
       - name: Run Python unit tests
         run: python -m unittest discover -s python -p "test_*.py" -v
 
@@ -41,6 +46,9 @@ jobs:
 
       - name: Resolve Go modules
         run: go mod tidy
+
+      - name: Static analysis with go vet
+        run: go vet ./...
 
       - name: Run Go unit tests
         run: go test -v ./...

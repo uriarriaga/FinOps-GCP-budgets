@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -111,5 +112,84 @@ func TestDeduplicatesSanitizedResourceNames(t *testing.T) {
 	}
 	if budgets[0].ResourceName != "app_one" || budgets[1].ResourceName != "app_one_222" {
 		t.Fatalf("unexpected resource names: %s, %s", budgets[0].ResourceName, budgets[1].ResourceName)
+	}
+}
+
+func TestLoadFromJSONMalformedAndNonArray(t *testing.T) {
+	tmp := t.TempDir()
+	badPath := filepath.Join(tmp, "bad.json")
+	if err := os.WriteFile(badPath, []byte("{not valid json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadFromJSON(badPath); err == nil {
+		t.Fatal("expected error for malformed JSON")
+	}
+
+	objPath := filepath.Join(tmp, "obj.json")
+	if err := os.WriteFile(objPath, []byte(`{"project_id": "a"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadFromJSON(objPath); err == nil {
+		t.Fatal("expected error for non-array JSON")
+	}
+}
+
+func TestLoadFromJSONSkipsMissingIdentifiersAndUppercasesCurrency(t *testing.T) {
+	tmp := t.TempDir()
+	path := filepath.Join(tmp, "partial.json")
+	data := `[
+		{"project_id": "no-number", "total_net_cost": 50},
+		{"project_number": "999", "total_net_cost": 50},
+		{"project_id": "valid-proj", "project_number": "123", "currency": "eur", "total_net_cost": 90}
+	]`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := loadFromJSON(path)
+	if err != nil {
+		t.Fatalf("loadFromJSON failed: %v", err)
+	}
+	if len(records) != 1 || records[0].ProjectID != "valid-proj" {
+		t.Fatalf("unexpected records: %+v", records)
+	}
+
+	budgets, err := buildBudgets(records, 1)
+	if err != nil {
+		t.Fatalf("buildBudgets failed: %v", err)
+	}
+	hcl := renderTerraform(budgets, "partial.json")
+	if !strings.Contains(hcl, `currency_code = "EUR"`) {
+		t.Error("expected currency_code to be uppercased to EUR")
+	}
+}
+
+func TestBuildBudgetsRejectsInvalidMinBudget(t *testing.T) {
+	if _, err := buildBudgets(nil, 0); err == nil {
+		t.Fatal("expected error for minBudget=0")
+	}
+	if _, err := buildBudgets(nil, -5); err == nil {
+		t.Fatal("expected error for minBudget=-5")
+	}
+}
+
+func TestRenderTerraformEmptyList(t *testing.T) {
+	hcl := renderTerraform(nil, "empty.json")
+	if !strings.Contains(hcl, "# No projects found.") {
+		t.Error("expected empty comment in rendered HCL")
+	}
+	if strings.Contains(hcl, "resource ") {
+		t.Error("did not expect any resource block for empty input")
+	}
+}
+
+func TestLoadQueryMissingPlaceholder(t *testing.T) {
+	tmp := t.TempDir()
+	sqlFile := filepath.Join(tmp, "bad.sql")
+	if err := os.WriteFile(sqlFile, []byte("SELECT 1 FROM some_table;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadQuery(sqlFile, "proj.ds.tbl"); err == nil {
+		t.Fatal("expected error when SQL template is missing __TABLE_ID__")
 	}
 }
