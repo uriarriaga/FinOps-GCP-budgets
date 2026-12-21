@@ -1,5 +1,7 @@
 # FinOps-GCP-budgets
 
+> **Status: Real-world GCP testing pending** — Unit tests, linters, HCL parity checks, and `terraform validate` pass in CI, but this repository has not yet been tested against a live BigQuery Cloud Billing Export or applied to a real GCP billing account.
+
 Generate trackable **Terraform (`.tf`)** monthly billing budgets for every project under a GCP Billing Account—whether created via Terraform or the GCP Console—using the last **90 days** of usage from your **detailed BigQuery Cloud Billing Export** (`gcp_billing_export_resource_v1_*`).
 
 The repository provides **both a Python CLI and a Go CLI** with identical behavior, flags, and generated HCL output, so you can choose whichever runtime fits your environment best.
