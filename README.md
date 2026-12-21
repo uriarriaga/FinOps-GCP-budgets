@@ -129,3 +129,7 @@ terraform apply
 ## Security
 
 Do not commit service account keys (`*.json`), `.env` files, `terraform.tfvars`, Terraform state files (`*.tfstate*`), or any credentials to this repository.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
