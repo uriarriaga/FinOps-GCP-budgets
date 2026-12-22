@@ -37,8 +37,10 @@ FinOps-GCP-budgets/
 │   └── last_90d_spend.sql          # Shared BigQuery SQL query (detailed export)
 ├── python/
 │   ├── requirements.txt
-│   ├── generate_budgets.py         # Python CLI
-│   └── test_generate_budgets.py    # Unit tests (no live GCP required)
+│   └── generate_budgets.py         # Python CLI
+├── tests/
+│   ├── README.md
+│   └── test_generate_budgets.py    # Python unit tests (no live GCP required)
 ├── go/
 │   ├── go.mod
 │   ├── main.go                     # Go CLI
@@ -77,7 +79,7 @@ python python/generate_budgets.py \
   --dry-run
 
 # Run unit tests
-python -m unittest discover -s python -p "test_*.py"
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ### Option 2: Go CLI

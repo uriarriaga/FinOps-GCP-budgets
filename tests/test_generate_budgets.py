@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR / "python"))
+
 import generate_budgets as gb
 
-FIXTURE_PATH = Path(__file__).resolve().parent.parent / "examples" / "sample_billing_export.json"
+FIXTURE_PATH = ROOT_DIR / "examples" / "sample_billing_export.json"
 
 
 class TestGenerateBudgets(unittest.TestCase):
