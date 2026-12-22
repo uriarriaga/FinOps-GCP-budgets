@@ -20,10 +20,10 @@ jobs:
       - name: Lint Python with ruff
         run: |
           pip install ruff
-          ruff check python
+          ruff check python tests
 
       - name: Run Python unit tests
-        run: python -m unittest discover -s python -p "test_*.py" -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Generate sample budgets.tf
         run: |
