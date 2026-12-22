@@ -29,10 +29,19 @@ Each generated `google_billing_budget` resource uses `projects/<project_number>`
 
 > Future improvements to the budget calculation methodology are tracked in [Issue #1](https://github.com/uriarriaga/FinOps-GCP-budgets/issues/1).
 
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) — Data flow, design choices, and FinOps Framework mapping.
+- [docs/gcp-setup.md](docs/gcp-setup.md) — Step-by-step GCP billing export, IAM, and Terraform setup guide.
+- [tests/README.md](tests/README.md) — Offline unit test, linter, and CI validation guide.
+
 ## Project Structure
 
 ```text
 FinOps-GCP-budgets/
+├── docs/
+│   ├── architecture.md             # Data flow, design choices & FinOps mapping
+│   └── gcp-setup.md                # Detailed billing export, IAM & apply guide
 ├── queries/
 │   └── last_90d_spend.sql          # Shared BigQuery SQL query (detailed export)
 ├── python/
